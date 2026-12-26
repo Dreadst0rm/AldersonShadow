@@ -175,12 +175,11 @@
     <h2>Shadow feed <span id="shadowState">checking…</span></h2>
     <div class="body">
       <div class="controls">
-        <button type="button" class="primary" id="btnStartShadow">Start shadow</button>
-        <button type="button" class="stop" id="btnStopShadow">Stop shadow</button>
-        <button type="button" class="primary" id="btnStartAlderson">Start Alderson</button>
+        <button type="button" class="primary" id="btnStartShadow">Start Wi-Fi feed</button>
+        <button type="button" class="stop" id="btnStopShadow">Stop Wi-Fi feed</button>
         <button type="button" id="btnClearCounters">Clear counters</button>
       </div>
-      <p class="sub" style="margin:10px 0 0"><b>Start shadow</b> and <b>Stop shadow</b> start or stop the background Wi-Fi shadow feed. Stopping the feed leaves Alderson and this dashboard running. <b>Start Alderson</b> starts the scoring service again if it was stopped. These actions only score and log. <b>Clear counters</b> resets the counts shown on this page. It does not delete the decision logs or stop the feed.</p>
+      <p class="sub" style="margin:10px 0 0"><b>Start Wi-Fi feed</b> and <b>Stop Wi-Fi feed</b> start or stop the background Windows Wi-Fi shadow feed (via the control helper). Stopping the feed leaves Alderson and this dashboard running. These actions only score and log. <b>Clear counters</b> resets the counts shown on this page; it does not delete the decision logs or stop the feed. To start or stop the Alderson scoring engine, use <b>Instance controls</b> below.</p>
       <div class="result hidden" id="shadowResult"></div>
     </div>
   </section>
@@ -279,7 +278,7 @@
     </div>
   </section>
 </main>
-<footer>Viewer for Alderson on 127.0.0.1:8080 and the decision log. Actions are Start shadow, Stop shadow, Start Alderson, and the confirmed Stop and Delete buttons. Bound to localhost only.</footer>
+<footer>Viewer for Alderson on 127.0.0.1:8080 and the decision log. Shadow feed actions: Start Wi-Fi feed, Stop Wi-Fi feed, and Clear counters. Instance controls below start or stop the Alderson engine (with confirmation). Bound to localhost only.</footer>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -431,12 +430,16 @@ async function control(action, confirmWord) {
     });
     const j = await r.json().catch(() => ({ error: "HTTP " + r.status }));
     hideConfirms();
+    const actionTitle = { start: "Start", stop: "Stop", delete: "Delete" }[action] || action;
     if (!r.ok || !j.ok) {
-      showResult("bad", "<b>" + esc(action === "stop" ? "Stop" : "Delete") + " did not complete.</b> " + esc(j.error || j.message || ("HTTP " + r.status)) +
+      showResult("bad", "<b>" + esc(actionTitle) + " did not complete.</b> " + esc(j.error || j.message || ("HTTP " + r.status)) +
         (j.output ? "<code class='cmd'>" + esc(j.output) + "</code>" : ""));
       return;
     }
-    if (action === "stop") {
+    if (action === "start") {
+      showResult("ok", "<b>" + esc(j.message) + "</b>" +
+        (j.output ? "<code class='cmd'>" + esc(j.output) + "</code>" : ""));
+    } else if (action === "stop") {
       showResult("ok", "<b>" + esc(j.message) + "</b> <span class='sub'>" + esc(j.at_ct || "") + "</span>" +
         (j.output ? "<code class='cmd'>" + esc(j.output) + "</code>" : "") +
         "<div class='sub'>" + esc(j.restart_hint || "") + "</div>");
@@ -555,8 +558,7 @@ async function shadowAction(action, confirmWord) {
 }
 $("btnStartShadow").addEventListener("click", () => shadowAction("start-shadow", "START"));
 $("btnStopShadow").addEventListener("click", () => shadowAction("stop-shadow", "STOP"));
-$("btnStartAlderson").addEventListener("click", () => shadowAction("start", "START"));
-$("btnStartAlderson2").addEventListener("click", () => shadowAction("start", "START"));
+$("btnStartAlderson2").addEventListener("click", () => control("start", "START"));
 
 const instrBtn = $("btnInstructions");
 instrBtn.addEventListener("click", () => {

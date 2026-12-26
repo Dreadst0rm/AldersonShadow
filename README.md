@@ -46,7 +46,7 @@ flowchart LR
 | `wsl/hooks-shadow.json` | Log every decision tier to local JSONL; no outbound webhooks. |
 | `dashboard/server.py` + `dashboard/index.html` | Local dashboard UI and API; proxies Alderson; confirmed instance controls. |
 | `feed/Start-AldersonWifiShadowFeed.ps1` | Passive Wi‑Fi/LAN metadata collector posting to Alderson on localhost. |
-| `dashboard/Watch-AldersonShadowControl.ps1` | Windows helper for dashboard start/stop shadow buttons. |
+| `dashboard/Watch-AldersonShadowControl.ps1` | Windows helper for dashboard Start/Stop Wi‑Fi feed buttons. |
 | `dashboard/oui.tsv` | Public IEEE OUI registry for vendor labels in the dashboard (not live network data). |
 
 ### Runtime notes
@@ -119,15 +119,15 @@ Dark single-page UI titled **Alderson Shadow Dashboard**, served only on localho
 
 1. **Decision tiers** and **Runtime details** — summary of classifier output and sidecar runtime.
 2. **Shadow feed panel** — actions:
-   - **Start shadow** / **Stop shadow** — start or stop the Windows Wi‑Fi shadow feed (via the control helper).
-   - **Start Alderson** — start the sidecar if stopped.
+   - **Start Wi‑Fi feed** / **Stop Wi‑Fi feed** — start or stop the Windows Wi‑Fi shadow feed (via the control helper). Stopping the feed does not stop Alderson.
    - **Clear counters** — resets displayed counts from a baseline; does **not** delete `decisions.jsonl` or stop the feed.
+   - To start or stop the Alderson scoring engine, use **Instance controls** (below).
 3. **Concerns** — table of notable entities (tier, kind, hostname, vendor, MAC/BSSID, IP/SSID, why it stands out, score, seen / last seen).
 4. **Nearby access points** — passive Windows Wi‑Fi scan results (visible BSSIDs), **not** packet capture of join attempts.
 5. **Devices seen on the Wi‑Fi** — passive neighbor/ARP table entries on the Wi‑Fi interface.
 6. **Recent decisions** — tail of `decisions.jsonl` (sanitized field allowlist server-side).
 7. **Metrics summary** — proxied Prometheus text from Alderson.
-8. **Instance controls** — **Start**, **Stop**, **Delete** (each requires a typed confirmation).
+8. **Instance controls** — **Start Alderson instance**, **Stop Alderson instance**, **Delete AldersonShadow instance** (stop and delete require typed confirmation; start does not).
 
 ### Security model for controls
 
