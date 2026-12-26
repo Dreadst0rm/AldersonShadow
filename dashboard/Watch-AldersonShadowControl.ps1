@@ -1,5 +1,5 @@
 # Watch-AldersonShadowControl.ps1
-# Windows helper for the Alderson Shadow Dashboard start/stop shadow buttons.
+# Windows helper for the Alderson Shadow Dashboard Start/Stop Wi-Fi feed buttons.
 # The dashboard runs inside WSL and cannot reliably start a Windows process, so it
 # writes a request file. This helper carries out only two actions:
 #   start-shadow  starts the continuous Wi-Fi shadow feed if it is not already running
