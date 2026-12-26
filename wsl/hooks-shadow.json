@@ -1,0 +1,14 @@
+{
+  "queue_capacity": 1024,
+  "hooks": [
+    {
+      "name": "shadow-decisions-jsonl",
+      "type": "jsonl",
+      "path": "decisions/decisions.jsonl",
+      "format": "decision",
+      "tiers": [
+        "*"
+      ]
+    }
+  ]
+}
