@@ -1,0 +1,12 @@
+# Local runtime artifacts (never commit)
+**/*.jsonl
+**/decisions/
+**/wifi-shadow/
+**/counter-baseline.json
+**/*.pid
+**/*.stop
+**/*.token
+.env
+.venv/
+__pycache__/
+*.log

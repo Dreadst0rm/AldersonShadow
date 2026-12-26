@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="alderson-control-token" content="__CONTROL_TOKEN__">
+<title>Alderson Shadow Dashboard</title>
+<style>
+  :root {
+    --bg: #0b1020; --panel: #121a2f; --panel2: #17213b; --line: #243153;
+    --text: #e6ecf8; --muted: #8d9bbd; --ok: #3ddc97; --warn: #f5b942; --bad: #ff6b6b;
+    --accent: #6ea8fe; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 20% -10%, #16224a 0%, var(--bg) 60%); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 28px 10px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .logo { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #6ea8fe, #3ddc97);
+          display: grid; place-items: center; font-weight: 800; color: #07101f; font-size: 20px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: .2px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line);
+          background: var(--panel); font-size: 13px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 3px rgba(141,155,189,.15); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px rgba(61,220,151,.18); }
+  .dot.bad { background: var(--bad); box-shadow: 0 0 0 3px rgba(255,107,107,.18); }
+  main { padding: 10px 28px 32px; display: grid; gap: 18px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+  .card { background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .card .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  .card .v { font-size: 26px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .card .v small { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+  .card .v.ok { color: var(--ok); }
+  .grid2 { display: grid; grid-template-columns: 1.1fr .9fr; gap: 18px; }
+  @media (max-width: 980px) { .grid2 { grid-template-columns: 1fr; } }
+  section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .panel h2 { margin: 0; padding: 14px 18px; font-size: 15px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+  .panel h2 span { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .panel .body { padding: 14px 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(36,49,83,.7); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); }
+  td.mono { font-family: var(--mono); }
+  tr:last-child td { border-bottom: 0; }
+  .tier { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid transparent; }
+  .tier.allow, .tier.allowlisted { color: var(--ok); background: rgba(61,220,151,.12); border-color: rgba(61,220,151,.35); }
+  .tier.watch, .tier.verify { color: var(--warn); background: rgba(245,185,66,.12); border-color: rgba(245,185,66,.35); }
+  .tier.incident_page, .tier.auto_block { color: var(--bad); background: rgba(255,107,107,.12); border-color: rgba(255,107,107,.35); }
+  .bars { display: grid; gap: 10px; }
+  .bar .lbl { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+  .bar .track { height: 9px; background: #0d1428; border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
+  .bar .fill { height: 100%; width: 0; background: linear-gradient(90deg, #6ea8fe, #3ddc97); transition: width .4s ease; }
+  .bar.warn .fill { background: linear-gradient(90deg, #f5b942, #ff9f43); }
+  .bar.bad .fill { background: linear-gradient(90deg, #ff6b6b, #ff8e8e); }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13.5px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; font-family: var(--mono); }
+  pre { margin: 0; font-family: var(--mono); font-size: 12px; color: #c9d4ee; white-space: pre-wrap; max-height: 320px; overflow: auto; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 10px 18px; border-top: 1px solid var(--line); }
+  details pre { padding: 0 18px 14px; }
+  .scroll { overflow-x: auto; }
+  footer { color: var(--muted); font-size: 12px; padding: 0 28px 24px; }
+  .err { color: var(--bad); }
+  code, .cmd { font-family: var(--mono); font-size: 12.5px; background: #0d1428; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: #c9d4ee; }
+  .cmd { display: block; padding: 8px 10px; margin: 6px 0; white-space: pre-wrap; word-break: break-all; }
+  .guide { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 980px) { .guide { grid-template-columns: 1fr; } }
+  .guide h3 { margin: 0 0 6px; font-size: 14px; color: var(--accent); }
+  .guide ul, .guide ol { margin: 0 0 12px; padding-left: 20px; }
+  .guide li { margin: 4px 0; }
+  .look { display: grid; gap: 8px; }
+  .look div { border-left: 3px solid var(--line); padding: 2px 0 2px 10px; }
+  .look div.warn { border-color: var(--warn); }
+  .look div.bad { border-color: var(--bad); }
+  .look b { color: var(--text); }
+  .note { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(110,168,254,.08); border: 1px solid rgba(110,168,254,.3); font-size: 13.5px; }
+  .controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; font-weight: 600; border-radius: 10px; padding: 9px 16px; cursor: pointer; border: 1px solid var(--line); background: var(--panel2); color: var(--text); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.stop { border-color: rgba(245,185,66,.6); color: var(--warn); }
+  button.delete { border-color: rgba(255,107,107,.6); color: var(--bad); }
+  button.primary { background: #1d2a4d; }
+  .confirm { margin-top: 14px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: #0d1428; }
+  .confirm.delete { border-color: rgba(255,107,107,.5); }
+  .confirm.stop { border-color: rgba(245,185,66,.5); }
+  .confirm label { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+  .confirm input[type=text] { font: inherit; font-family: var(--mono); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; width: 140px; }
+  .result { margin-top: 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); font-size: 13.5px; }
+  .result.ok { border-color: rgba(61,220,151,.5); }
+  .result.bad { border-color: rgba(255,107,107,.5); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">A</div>
+    <div>
+      <h1>Alderson Shadow Dashboard</h1>
+      <div class="sub">Shadow mode · scores and logs only, never blocks · viewer on <span id="viewerAddr">127.0.0.1</span></div>
+    </div>
+  </div>
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <span class="pill"><span class="dot" id="statusDot"></span><span id="statusText">checking…</span></span>
+    <span class="pill">Updated <span id="updated">—</span></span>
+    <span class="pill">Refresh every 4 s</span>
+    <button type="button" class="primary" id="btnInstructions" aria-expanded="false" aria-controls="instructions">How to use this dashboard</button>
+  </div>
+</header>
+<main>
+  <div class="cards">
+    <div class="card"><div class="k">Status</div><div class="v" id="cStatus">—</div></div>
+    <div class="card"><div class="k">Backend</div><div class="v" id="cBackend" style="font-size:20px">—</div></div>
+    <div class="card"><div class="k">Precision</div><div class="v" id="cPrecision" style="font-size:20px">—</div></div>
+    <div class="card"><div class="k">Events scored</div><div class="v" id="cEvents">—</div></div>
+    <div class="card"><div class="k">Latency p50</div><div class="v" id="cP50">—<small>ms</small></div></div>
+    <div class="card"><div class="k">Latency p99</div><div class="v" id="cP99">—<small>ms</small></div></div>
+    <div class="card"><div class="k">Active entities</div><div class="v" id="cEntities">—</div></div>
+    <div class="card"><div class="k">Throughput</div><div class="v" id="cRate">—<small>ev/s avg</small></div></div>
+  </div>
+
+  <section class="panel hidden" id="instructions">
+    <h2>How to use this dashboard <span>shadow mode · localhost only</span></h2>
+    <div class="body guide">
+      <div>
+        <h3>Open it</h3>
+        <ul>
+          <li>On this PC, open <code>http://127.0.0.1:8081/</code> in a browser. It only works on localhost.</li>
+          <li>The page refreshes every 4 seconds from Alderson on <code>127.0.0.1:8080</code>.</li>
+          <li>For a shell inside the distro: <code>wsl -d AldersonShadow</code>.</li>
+        </ul>
+        <h3>Run the Wi-Fi shadow feed</h3>
+        <p class="sub" style="margin:0 0 4px">In PowerShell on this PC. It scores this PC's own Wi-Fi connection metadata; it does not capture packets or block anything.</p>
+        <code class="cmd">powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\AldersonShadow-pkg\Start-AldersonWifiShadowFeed.ps1"</code>
+        <p class="sub" style="margin:4px 0">Short watch loop (60 seconds, every 15 seconds):</p>
+        <code class="cmd">powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\AldersonShadow-pkg\Start-AldersonWifiShadowFeed.ps1" -Watch -DurationSeconds 60 -IntervalSeconds 15</code>
+        <p class="sub" style="margin:4px 0">Stop a watch loop (Alderson keeps running):</p>
+        <code class="cmd">powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\AldersonShadow-pkg\Stop-AldersonWifiShadowFeed.ps1"</code>
+        <h3>Where decisions are logged</h3>
+        <ul>
+          <li>Every decision: <code>~/alderson-shadow/decisions/decisions.jsonl</code> inside <code>AldersonShadow</code>. The table below shows the latest entries.</li>
+          <li>Wi-Fi feed results: <code>%LOCALAPPDATA%\AldersonShadow-pkg\wifi-shadow\wifi-scored.jsonl</code>.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>What to look for</h3>
+        <div class="look">
+          <div class="warn"><b>Any tier other than allow.</b> watch, verify, incident_page or auto_block in the Decision tiers chart or the Recent decisions table means Alderson found something unusual. In shadow mode it is only recorded.</div>
+          <div class="warn"><b>Rising scores.</b> Event score or entity score climbing over time for the same entity, even while the tier is still allow.</div>
+          <div class="warn"><b>Slow scoring.</b> Latency p99 well above the usual few milliseconds, or individual rows with high Latency ms.</div>
+          <div class="bad"><b>Health status that isn't ok.</b> The Status card or the pill at the top shows anything other than ok, or "unreachable".</div>
+          <div class="bad"><b>Failed alert deliveries.</b> hooks failed or hooks dropped above 0 in Runtime details.</div>
+        </div>
+        <div class="note"><b>About <code>shadow_mode: false</code>:</b> if a decision row shows <code>shadow_mode: false</code>, that is only Alderson's calibration warm-up flag. This deployment is still only scoring and logging. It does not block traffic.</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section class="panel">
+      <h2>Decision tiers <span id="tierTotal"></span></h2>
+      <div class="body"><div class="bars" id="tierBars"></div></div>
+    </section>
+    <section class="panel">
+      <h2>Runtime details <span>from /healthz</span></h2>
+      <div class="body">
+        <dl class="kv" id="details"></dl>
+      </div>
+    </section>
+  </div>
+
+
+  <section class="panel" id="shadowControls">
+    <h2>Shadow feed <span id="shadowState">checking…</span></h2>
+    <div class="body">
+      <div class="controls">
+        <button type="button" class="primary" id="btnStartShadow">Start shadow</button>
+        <button type="button" class="stop" id="btnStopShadow">Stop shadow</button>
+        <button type="button" class="primary" id="btnStartAlderson">Start Alderson</button>
+        <button type="button" id="btnClearCounters">Clear counters</button>
+      </div>
+      <p class="sub" style="margin:10px 0 0"><b>Start shadow</b> and <b>Stop shadow</b> start or stop the background Wi-Fi shadow feed. Stopping the feed leaves Alderson and this dashboard running. <b>Start Alderson</b> starts the scoring service again if it was stopped. These actions only score and log. <b>Clear counters</b> resets the counts shown on this page. It does not delete the decision logs or stop the feed.</p>
+      <div class="result hidden" id="shadowResult"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="concernsPanel">
+    <h2>Concerns <span id="concernMeta">vendor and hostname</span></h2>
+    <div class="scroll">
+      <table>
+        <thead><tr>
+          <th>Tier</th><th>Kind</th><th>Hostname</th><th>Vendor</th><th>MAC / BSSID</th><th>IP or SSID</th>
+          <th>Why it stands out</th><th class="num">Score</th><th class="num">Seen</th><th>Last seen</th>
+        </tr></thead>
+        <tbody id="concernBody"><tr><td colspan="10" class="sub">loading…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="body"><p class="sub" id="intelNote" style="margin:0"></p></div>
+  </section>
+
+  <section class="panel" id="apPanel">
+    <h2>Nearby access points <span id="apMeta">from this PC's Wi-Fi scan</span></h2>
+    <div class="body"><p class="sub" style="margin:0 0 8px">Access points Windows can see around this PC, including hidden networks and networks this PC is not connected to. This is not a capture of another device trying to join.</p></div>
+    <div class="scroll">
+      <table>
+        <thead><tr>
+          <th>SSID</th><th>BSSID</th><th>Vendor</th><th>Auth</th><th>Encryption</th><th>Band</th><th>Channel</th>
+          <th>Signal</th><th>Connected</th><th>Flags</th><th>Tier</th><th class="num">Score</th><th>Last seen</th>
+        </tr></thead>
+        <tbody id="apBody"><tr><td colspan="13" class="sub">loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" id="neighborPanel">
+    <h2>Devices seen on the Wi-Fi <span id="neighborMeta">passive neighbor table</span></h2>
+    <div class="scroll">
+      <table>
+        <thead><tr>
+          <th>Hostname</th><th>Vendor</th><th>IP</th><th>MAC</th><th>State</th><th>Tier</th><th class="num">Seen</th><th>Last seen</th>
+        </tr></thead>
+        <tbody id="neighborBody"><tr><td colspan="8" class="sub">loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Recent decisions <span id="decMeta">decisions.jsonl</span></h2>
+    <div class="scroll">
+      <table>
+        <thead><tr>
+          <th>Time (CT)</th><th>Tier</th><th>Surface</th><th>Entity</th><th>Target</th><th>Template</th>
+          <th class="num">Event score</th><th class="num">Entity score</th><th class="num">Latency ms</th><th>shadow_mode</th>
+        </tr></thead>
+        <tbody id="decBody"><tr><td colspan="10" class="sub">loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Metrics summary <span>from /metrics</span></h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Metric</th><th>Labels</th><th class="num">Value</th></tr></thead>
+        <tbody id="metBody"><tr><td colspan="3" class="sub">loading…</td></tr></tbody>
+      </table>
+    </div>
+    <details><summary>Show raw Prometheus text</summary><pre id="metRaw"></pre></details>
+  </section>
+  <section class="panel" id="controlsPanel">
+    <h2>Instance controls <span>each action asks you to confirm</span></h2>
+    <div class="body">
+      <div class="controls">
+        <button type="button" class="primary" id="btnStartAlderson2">Start Alderson instance</button>
+        <button type="button" class="stop" id="btnStop">Stop Alderson instance</button>
+        <button type="button" class="delete" id="btnDelete">Delete AldersonShadow instance</button>
+        <span class="sub" id="controlState"></span>
+      </div>
+      <p class="sub" style="margin:10px 0 0"><b>Stop</b> stops Alderson on 127.0.0.1:8080. This dashboard stays up so you can see the result. <b>Delete</b> saves the decision logs to <code>%LOCALAPPDATA%\AldersonShadow-pkg\</code> and prepares removal of only the <code>AldersonShadow</code> distro. Other WSL distros (such as Ubuntu or Debian) are never touched.</p>
+
+      <div class="confirm stop hidden" id="confirmStop">
+        <b>Stop the Alderson instance?</b>
+        <div class="sub">Alderson will stop scoring. The dashboard stays open. Nothing is deleted.</div>
+        <label><input type="checkbox" id="stopAck"> Yes, stop the Alderson instance.</label>
+        <button type="button" class="stop" id="stopConfirm" disabled>Confirm stop</button>
+        <button type="button" id="stopCancel">Cancel</button>
+      </div>
+
+      <div class="confirm delete hidden" id="confirmDelete">
+        <b>Delete the AldersonShadow instance?</b>
+        <div class="sub">Step 1 saves the decision logs and writes a finish script. Step 2 is one command you run yourself in PowerShell, which removes only the <code>AldersonShadow</code> distro.</div>
+        <label>Type <code>DELETE</code> to confirm: <input type="text" id="deleteText" autocomplete="off" spellcheck="false"></label>
+        <button type="button" class="delete" id="deleteConfirm" disabled>Confirm delete</button>
+        <button type="button" id="deleteCancel">Cancel</button>
+      </div>
+
+      <div class="result hidden" id="controlResult"></div>
+    </div>
+  </section>
+</main>
+<footer>Viewer for Alderson on 127.0.0.1:8080 and the decision log. Actions are Start shadow, Stop shadow, Start Alderson, and the confirmed Stop and Delete buttons. Bound to localhost only.</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (n, d = 3) => (typeof n === "number" && isFinite(n)) ? n.toLocaleString(undefined, {maximumFractionDigits: d}) : "—";
+const TIERS = ["allow", "allowlisted", "watch", "verify", "incident_page", "auto_block"];
+
+function ctTime(ts) {
+  if (typeof ts !== "number") return "—";
+  const d = new Date(ts * 1000);
+  return d.toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric",
+    hour: "numeric", minute: "2-digit", second: "2-digit" });
+}
+
+function renderHealth(h) {
+  const ok = h && h.status === "ok";
+  $("statusDot").className = "dot " + (ok ? "ok" : "bad");
+  $("statusText").textContent = ok ? "Alderson healthy" : "Alderson " + (h && h.status ? h.status : "unreachable");
+  $("cStatus").textContent = h.status ?? "—";
+  $("cStatus").className = "v" + (ok ? " ok" : "");
+  $("cBackend").textContent = h.backend ?? "—";
+  $("cPrecision").textContent = h.precision ?? "—";
+  $("cEvents").textContent = fmt(h.total_events_scored, 0);
+  $("cP50").innerHTML = fmt(h.p50_latency_ms) + "<small>ms</small>";
+  $("cP99").innerHTML = fmt(h.p99_latency_ms) + "<small>ms</small>";
+  $("cEntities").textContent = fmt(h.active_entities, 0);
+  $("cRate").innerHTML = fmt(h.avg_events_per_sec, 1) + "<small>ev/s avg</small>";
+
+  const tc = h.tier_counts || {};
+  const total = TIERS.reduce((a, t) => a + (tc[t] || 0), 0);
+  $("tierTotal").textContent = total.toLocaleString() + " decisions";
+  $("tierBars").innerHTML = TIERS.map(t => {
+    const v = tc[t] || 0;
+    const pct = total ? (v / total * 100) : 0;
+    const cls = (t === "watch" || t === "verify") ? "warn" : (t === "incident_page" || t === "auto_block") ? "bad" : "";
+    return '<div class="bar ' + cls + '"><div class="lbl"><span><span class="tier ' + t + '">' + esc(t) + '</span></span><span>' +
+      v.toLocaleString() + ' · ' + pct.toFixed(1) + '%</span></div><div class="track"><div class="fill" style="width:' + pct + '%"></div></div></div>';
+  }).join("");
+
+  const hooks = h.hooks || {};
+  const rows = [
+    ["active tenants", h.active_tenants], ["active targets", h.active_targets],
+    ["context dim", h.ctx_dim], ["fixed buckets", Array.isArray(h.fixed_buckets) ? h.fixed_buckets.join(", ") : h.fixed_buckets],
+    ["bytes per entity", h.bytes_per_entity], ["entity state RAM", h.entity_state_ram_kb != null ? h.entity_state_ram_kb + " KB" : null],
+    ["hooks configured", hooks.configured], ["hooks delivered", hooks.delivered],
+    ["hooks failed", hooks.failed], ["hooks dropped", hooks.dropped], ["hooks deduped", hooks.deduped],
+  ];
+  $("details").innerHTML = rows.filter(r => r[1] !== undefined && r[1] !== null)
+    .map(r => "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>").join("");
+}
+
+function renderHealthError(msg) {
+  $("statusDot").className = "dot bad";
+  $("statusText").textContent = "Alderson unreachable";
+  $("cStatus").textContent = "down";
+  $("cStatus").className = "v";
+}
+
+function parseMetrics(text) {
+  const out = [];
+  for (const line of text.split("\n")) {
+    const l = line.trim();
+    if (!l || l.startsWith("#")) continue;
+    const m = l.match(/^([a-zA-Z_:][a-zA-Z0-9_:]*)(\{(.*)\})?\s+(\S+)/);
+    if (!m) continue;
+    out.push({ name: m[1], labels: m[3] || "", value: m[4] });
+  }
+  return out;
+}
+
+function renderMetrics(text) {
+  $("metRaw").textContent = text;
+  const rows = parseMetrics(text);
+  $("metBody").innerHTML = rows.length ? rows.map(r =>
+    "<tr><td class='mono'>" + esc(r.name) + "</td><td class='mono sub'>" + esc(r.labels) + "</td><td class='num'>" + esc(r.value) + "</td></tr>"
+  ).join("") : "<tr><td colspan='3' class='sub'>no metrics</td></tr>";
+}
+
+function renderDecisions(d) {
+  const list = d.decisions || [];
+  $("decMeta").textContent = (d.total_records ?? 0).toLocaleString() + " records in log · showing latest " + list.length;
+  $("decBody").innerHTML = list.length ? list.map(r =>
+    "<tr><td>" + esc(ctTime(r.ts)) + "</td>" +
+    "<td><span class='tier " + esc(r.tier) + "'>" + esc(r.tier ?? "—") + "</span></td>" +
+    "<td>" + esc(r.surface ?? "—") + "</td>" +
+    "<td class='mono'>" + esc(r.entity_id ?? "—") + "</td>" +
+    "<td class='mono'>" + esc(r.target_id ?? "—") + "</td>" +
+    "<td class='mono'>" + esc(r.template_key ?? "—") + "</td>" +
+    "<td class='num'>" + fmt(r.event_score, 4) + "</td>" +
+    "<td class='num'>" + fmt(r.entity_score, 4) + "</td>" +
+    "<td class='num'>" + fmt(r.latency_ms, 3) + "</td>" +
+    "<td class='mono'>" + esc(r.shadow_mode === undefined ? "—" : String(r.shadow_mode)) + (r.shadow_mode === false ? " <span class='sub'>(calibration flag)</span>" : "") + "</td></tr>"
+  ).join("") : "<tr><td colspan='10' class='sub'>no decisions logged yet</td></tr>";
+}
+
+async function refresh() {
+  try {
+    const r = await fetch("/api/healthz", { cache: "no-store" });
+    const h = await r.json();
+    if (r.ok && !h.error) renderHealth(h); else renderHealthError(h.error);
+  } catch (e) { renderHealthError(String(e)); }
+  try {
+    const r = await fetch("/api/metrics", { cache: "no-store" });
+    renderMetrics(await r.text());
+  } catch (e) { $("metBody").innerHTML = "<tr><td colspan='3' class='err'>" + esc(e) + "</td></tr>"; }
+  try {
+    const r = await fetch("/api/decisions?n=40", { cache: "no-store" });
+    renderDecisions(await r.json());
+  } catch (e) { $("decBody").innerHTML = "<tr><td colspan='10' class='err'>" + esc(e) + "</td></tr>"; }
+  $("updated").textContent = new Date().toLocaleTimeString("en-US", { timeZone: "America/Chicago" }) + " CT";
+}
+
+$("viewerAddr").textContent = location.host;
+
+// ---- confirmed Stop / Delete controls ----
+const CONTROL_TOKEN = document.querySelector('meta[name="alderson-control-token"]').content;
+let aldersonUp = null;
+
+function showResult(cls, html) {
+  const el = $("controlResult");
+  el.className = "result " + cls;
+  el.innerHTML = html;
+}
+function hideConfirms() {
+  $("confirmStop").classList.add("hidden");
+  $("confirmDelete").classList.add("hidden");
+  $("stopAck").checked = false;
+  $("stopConfirm").disabled = true;
+  $("deleteText").value = "";
+  $("deleteConfirm").disabled = true;
+}
+$("btnStop").addEventListener("click", () => { hideConfirms(); $("confirmStop").classList.remove("hidden"); });
+$("btnDelete").addEventListener("click", () => { hideConfirms(); $("confirmDelete").classList.remove("hidden"); $("deleteText").focus(); });
+$("stopCancel").addEventListener("click", hideConfirms);
+$("deleteCancel").addEventListener("click", hideConfirms);
+$("stopAck").addEventListener("change", () => { $("stopConfirm").disabled = !$("stopAck").checked; });
+$("deleteText").addEventListener("input", () => { $("deleteConfirm").disabled = $("deleteText").value.trim() !== "DELETE"; });
+
+async function control(action, confirmWord) {
+  $("stopConfirm").disabled = true;
+  $("deleteConfirm").disabled = true;
+  showResult("", "Working…");
+  try {
+    const r = await fetch("/api/control/" + action, {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json", "X-Alderson-Control": CONTROL_TOKEN },
+      body: JSON.stringify({ confirm: confirmWord }),
+    });
+    const j = await r.json().catch(() => ({ error: "HTTP " + r.status }));
+    hideConfirms();
+    if (!r.ok || !j.ok) {
+      showResult("bad", "<b>" + esc(action === "stop" ? "Stop" : "Delete") + " did not complete.</b> " + esc(j.error || j.message || ("HTTP " + r.status)) +
+        (j.output ? "<code class='cmd'>" + esc(j.output) + "</code>" : ""));
+      return;
+    }
+    if (action === "stop") {
+      showResult("ok", "<b>" + esc(j.message) + "</b> <span class='sub'>" + esc(j.at_ct || "") + "</span>" +
+        (j.output ? "<code class='cmd'>" + esc(j.output) + "</code>" : "") +
+        "<div class='sub'>" + esc(j.restart_hint || "") + "</div>");
+    } else {
+      showResult("ok", "<b>" + esc(j.message) + "</b> <span class='sub'>" + esc(j.at_ct || "") + "</span>" +
+        "<div>Saved to <code>" + esc(j.saved_dir_windows) + "</code>: " + esc((j.saved_files || []).join(", ") || "(no log files found)") + "</div>" +
+        "<div style='margin-top:8px'>To finish removing only the <b>AldersonShadow</b> distro, run this once in PowerShell on this PC (it asks y/N first):</div>" +
+        "<code class='cmd'>" + esc(j.finish_command) + "</code>" +
+        "<div class='sub'>It never touches " + esc((j.never_touches || []).join(", ")) + ". The saved logs stay in the package folder.</div>");
+    }
+  } catch (e) {
+    showResult("bad", "Request failed: " + esc(e));
+  } finally {
+    refreshControlState();
+  }
+}
+$("stopConfirm").addEventListener("click", () => { if ($("stopAck").checked) control("stop", "STOP"); });
+$("deleteConfirm").addEventListener("click", () => { if ($("deleteText").value.trim() === "DELETE") control("delete", "DELETE"); });
+
+async function refreshControlState() {
+  try {
+    const r = await fetch("/api/control-status", { cache: "no-store" });
+    const j = await r.json();
+    aldersonUp = !!j.alderson_healthy;
+    $("controlState").textContent = aldersonUp ? "Alderson instance: running" : "Alderson instance: stopped";
+  } catch (e) { $("controlState").textContent = ""; }
+}
+refreshControlState();
+setInterval(refreshControlState, 4000);
+
+function tierBadge(t) {
+  return "<span class='tier " + esc(t || "") + "'>" + esc(t || "—") + "</span>";
+}
+function hostLabel(r) {
+  if (r.hostname) return esc(r.hostname);
+  if (r.kind === "wlan-ap") return r.hidden ? "(hidden SSID)" : "(no hostname)";
+  return "(not cached)";
+}
+function nameOrSsid(r) {
+  if (r.kind === "wlan-ap") return r.hidden || !r.ssid ? "(hidden)" : r.ssid;
+  if (r.ip) return r.ip;
+  if (r.remote) return r.remote + (r.remote_port ? ":" + r.remote_port : "");
+  return "—";
+}
+function renderIntel(d) {
+  const concerns = d.concerns || [];
+  $("concernMeta").textContent = concerns.length + " flagged";
+  $("concernBody").innerHTML = concerns.length ? concerns.map(r =>
+    "<tr><td>" + tierBadge(r.worst_tier) + "</td><td>" + esc(r.kind) + "</td><td>" + hostLabel(r) +
+    "</td><td>" + esc(r.vendor || "—") + "</td><td class='mono'>" + esc(r.mac || "—") +
+    "</td><td>" + esc(nameOrSsid(r)) + "</td><td>" + esc(r.reason || "—") +
+    "</td><td class='num'>" + fmt(r.latest_score, 4) + "</td><td class='num'>" + esc(r.seen) +
+    "</td><td>" + esc(r.last_seen || "—") + "</td></tr>"
+  ).join("") : "<tr><td colspan='10' class='sub'>No flagged devices or access points in the scored Wi-Fi log.</td></tr>";
+  $("intelNote").textContent = d.note || "";
+
+  const aps = d.access_points || [];
+  $("apMeta").textContent = aps.length + " access points";
+  $("apBody").innerHTML = aps.length ? aps.map(r =>
+    "<tr><td>" + esc(r.hidden || !r.ssid ? "(hidden)" : r.ssid) + "</td><td class='mono'>" + esc(r.mac || "—") +
+    "</td><td>" + esc(r.vendor || "—") + "</td><td>" + esc(r.auth || "—") + "</td><td>" + esc(r.encryption || "—") +
+    "</td><td>" + esc(r.band || "—") + "</td><td>" + esc(r.channel || "—") + "</td><td>" + esc(r.signal || "—") +
+    "</td><td>" + esc(r.connected === "true" ? "yes" : "no") + "</td><td>" + esc(r.flags || "—") +
+    "</td><td>" + tierBadge(r.latest_tier) + "</td><td class='num'>" + fmt(r.latest_score, 4) +
+    "</td><td>" + esc(r.last_seen || "—") + "</td></tr>"
+  ).join("") : "<tr><td colspan='13' class='sub'>No access points in the scored Wi-Fi log yet.</td></tr>";
+
+  const ns = d.neighbors || [];
+  $("neighborMeta").textContent = ns.length + " devices";
+  $("neighborBody").innerHTML = ns.length ? ns.map(r =>
+    "<tr><td>" + hostLabel(r) + "</td><td>" + esc(r.vendor || "—") + "</td><td class='mono'>" + esc(r.ip || "—") +
+    "</td><td class='mono'>" + esc(r.mac || "—") + "</td><td>" + esc(r.state || "—") +
+    "</td><td>" + tierBadge(r.latest_tier) + "</td><td class='num'>" + esc(r.seen) +
+    "</td><td>" + esc(r.last_seen || "—") + "</td></tr>"
+  ).join("") : "<tr><td colspan='8' class='sub'>No LAN neighbors in the scored Wi-Fi log yet.</td></tr>";
+
+  const sh = d.shadow || {};
+  const feed = sh.feed_running ? "running" : (sh.feed_state === "stopped" ? "stopped" : (sh.feed_state || "unknown"));
+  const helper = sh.helper_alive ? "control helper running" : "control helper not running";
+  $("shadowState").textContent = "feed " + feed + " · " + helper;
+}
+
+async function refreshIntel() {
+  try {
+    const r = await fetch("/api/intel", { cache: "no-store" });
+    const j = await r.json();
+    if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
+    renderIntel(j);
+  } catch (e) {
+    $("concernBody").innerHTML = "<tr><td colspan='10' class='err'>" + esc(e) + "</td></tr>";
+  }
+}
+
+function showShadowResult(cls, html) {
+  const el = $("shadowResult");
+  el.className = "result " + cls;
+  el.innerHTML = html;
+}
+async function shadowAction(action, confirmWord) {
+  showShadowResult("", "Working…");
+  try {
+    const r = await fetch("/api/control/" + action, {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json", "X-Alderson-Control": CONTROL_TOKEN },
+      body: JSON.stringify({ confirm: confirmWord }),
+    });
+    const j = await r.json().catch(() => ({ error: "HTTP " + r.status }));
+    const ok = r.ok && j.ok;
+    showShadowResult(ok ? "ok" : "bad", "<b>" + esc(j.message || j.error || ("HTTP " + r.status)) + "</b>");
+  } catch (e) {
+    showShadowResult("bad", "Request failed: " + esc(e));
+  }
+  refreshIntel();
+  refreshControlState();
+}
+$("btnStartShadow").addEventListener("click", () => shadowAction("start-shadow", "START"));
+$("btnStopShadow").addEventListener("click", () => shadowAction("stop-shadow", "STOP"));
+$("btnStartAlderson").addEventListener("click", () => shadowAction("start", "START"));
+$("btnStartAlderson2").addEventListener("click", () => shadowAction("start", "START"));
+
+const instrBtn = $("btnInstructions");
+instrBtn.addEventListener("click", () => {
+  const panel = $("instructions");
+  const hide = !panel.classList.contains("hidden");
+  panel.classList.toggle("hidden", hide);
+  instrBtn.setAttribute("aria-expanded", hide ? "false" : "true");
+  instrBtn.textContent = hide ? "How to use this dashboard" : "Hide instructions";
+});
+
+$("btnClearCounters").addEventListener("click", async () => {
+  showShadowResult("", "Clearing counters…");
+  try {
+    const r = await fetch("/api/control/clear-counters", {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json", "X-Alderson-Control": CONTROL_TOKEN },
+      body: JSON.stringify({ confirm: "CLEAR" }),
+    });
+    const j = await r.json().catch(() => ({ error: "HTTP " + r.status }));
+    showShadowResult(r.ok && j.ok ? "ok" : "bad", "<b>" + esc(j.message || j.error || ("HTTP " + r.status)) + "</b>");
+  } catch (e) {
+    showShadowResult("bad", "Request failed: " + esc(e));
+  }
+  refresh();
+  refreshIntel();
+});
+
+
+refreshIntel();
+setInterval(refreshIntel, 4000);
+
+
+refresh();
+setInterval(refresh, 4000);
+</script>
+</body>
+</html>
