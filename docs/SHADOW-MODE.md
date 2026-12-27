@@ -15,3 +15,5 @@ The dashboard separates two layers:
 - **Instance controls** — **Start Alderson instance** / **Stop Alderson instance** / **Delete AldersonShadow instance** manage the Alderson sidecar in WSL (`127.0.0.1:8080`). Stop and delete require confirmation in the UI.
 
 All of these actions score and log only in this package; none block or change network traffic.
+
+**Save to HTML report** (header button) saves what the dashboard is showing at that moment as a standalone HTML file in the browser (`alderson-shadow-report-YYYYMMDD-HHMM.html`). The file embeds styles, omits control buttons and the per-start control token, and does not start, stop, or reset anything on the live instance.
