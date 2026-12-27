@@ -113,6 +113,7 @@ Dark single-page UI titled **Alderson Shadow Dashboard**, served only on localho
 ### Top of page
 
 - **Status cards** (first row): overall status (for example **Status ok**), backend, precision, events scored, latency, active entities, throughput.
+- Header **“Save to HTML report”** downloads an offline snapshot of the current dashboard view (no server write; does not change feeds or instance state).
 - Header control **“How to use this dashboard”** toggles instructions (hidden by default).
 
 ### Main sections (in order)

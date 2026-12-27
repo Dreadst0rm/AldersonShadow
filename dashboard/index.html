@@ -103,6 +103,7 @@
   </div>
   <div style="display:flex; gap:10px; flex-wrap:wrap;">
     <span class="pill"><span class="dot" id="statusDot"></span><span id="statusText">checking…</span></span>
+    <button type="button" class="primary" id="btnSaveReport">Save to HTML report</button>
     <span class="pill">Updated <span id="updated">—</span></span>
     <span class="pill">Refresh every 4 s</span>
     <button type="button" class="primary" id="btnInstructions" aria-expanded="false" aria-controls="instructions">How to use this dashboard</button>
@@ -591,6 +592,187 @@ $("btnClearCounters").addEventListener("click", async () => {
 refreshIntel();
 setInterval(refreshIntel, 4000);
 
+function reportTimestampLocal() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes());
+}
+
+function tierBarsHtml(h) {
+  const tc = (h && h.tier_counts) || {};
+  const total = TIERS.reduce((a, t) => a + (tc[t] || 0), 0);
+  return TIERS.map(t => {
+    const v = tc[t] || 0;
+    const pct = total ? (v / total * 100) : 0;
+    const cls = (t === "watch" || t === "verify") ? "warn" : (t === "incident_page" || t === "auto_block") ? "bad" : "";
+    return '<div class="bar ' + cls + '"><div class="lbl"><span><span class="tier ' + esc(t) + '">' + esc(t) + '</span></span><span>' +
+      esc(v.toLocaleString()) + ' · ' + esc(pct.toFixed(1)) + '%</span></div><div class="track"><div class="fill" style="width:' + pct + '%"></div></div></div>';
+  }).join("");
+}
+
+function runtimeDetailsHtml(h) {
+  if (!h || h.error) return "<dt>status</dt><dd>unavailable</dd>";
+  const hooks = h.hooks || {};
+  const rows = [
+    ["active tenants", h.active_tenants], ["active targets", h.active_targets],
+    ["context dim", h.ctx_dim], ["fixed buckets", Array.isArray(h.fixed_buckets) ? h.fixed_buckets.join(", ") : h.fixed_buckets],
+    ["bytes per entity", h.bytes_per_entity], ["entity state RAM", h.entity_state_ram_kb != null ? h.entity_state_ram_kb + " KB" : null],
+    ["hooks configured", hooks.configured], ["hooks delivered", hooks.delivered],
+    ["hooks failed", hooks.failed], ["hooks dropped", hooks.dropped], ["hooks deduped", hooks.deduped],
+  ];
+  return rows.filter(r => r[1] !== undefined && r[1] !== null)
+    .map(r => "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>").join("");
+}
+
+function metricsTableHtml(text) {
+  const rows = parseMetrics(text || "");
+  return rows.length ? rows.map(r =>
+    "<tr><td class='mono'>" + esc(r.name) + "</td><td class='mono sub'>" + esc(r.labels) + "</td><td class='num'>" + esc(r.value) + "</td></tr>"
+  ).join("") : "<tr><td colspan='3' class='sub'>no metrics</td></tr>";
+}
+
+function decisionsTableHtml(d) {
+  const list = (d && d.decisions) || [];
+  const meta = (d && d.total_records != null ? d.total_records.toLocaleString() : "0") + " records in log · showing latest " + list.length;
+  const body = list.length ? list.map(r =>
+    "<tr><td>" + esc(ctTime(r.ts)) + "</td>" +
+    "<td><span class='tier " + esc(r.tier) + "'>" + esc(r.tier ?? "—") + "</span></td>" +
+    "<td>" + esc(r.surface ?? "—") + "</td>" +
+    "<td class='mono'>" + esc(r.entity_id ?? "—") + "</td>" +
+    "<td class='mono'>" + esc(r.target_id ?? "—") + "</td>" +
+    "<td class='mono'>" + esc(r.template_key ?? "—") + "</td>" +
+    "<td class='num'>" + esc(fmt(r.event_score, 4)) + "</td>" +
+    "<td class='num'>" + esc(fmt(r.entity_score, 4)) + "</td>" +
+    "<td class='num'>" + esc(fmt(r.latency_ms, 3)) + "</td>" +
+    "<td class='mono'>" + esc(r.shadow_mode === undefined ? "—" : String(r.shadow_mode)) + (r.shadow_mode === false ? " <span class='sub'>(calibration flag)</span>" : "") + "</td></tr>"
+  ).join("") : "<tr><td colspan='10' class='sub'>no decisions logged yet</td></tr>";
+  return { meta: esc(meta), body };
+}
+
+function intelTablesHtml(d) {
+  const concerns = (d && d.concerns) || [];
+  const concernBody = concerns.length ? concerns.map(r =>
+    "<tr><td>" + tierBadge(r.worst_tier) + "</td><td>" + esc(r.kind) + "</td><td>" + hostLabel(r) +
+    "</td><td>" + esc(r.vendor || "—") + "</td><td class='mono'>" + esc(r.mac || "—") +
+    "</td><td>" + esc(nameOrSsid(r)) + "</td><td>" + esc(r.reason || "—") +
+    "</td><td class='num'>" + esc(fmt(r.latest_score, 4)) + "</td><td class='num'>" + esc(r.seen) +
+    "</td><td>" + esc(r.last_seen || "—") + "</td></tr>"
+  ).join("") : "<tr><td colspan='10' class='sub'>No flagged devices or access points in the scored Wi-Fi log.</td></tr>";
+
+  const aps = (d && d.access_points) || [];
+  const apBody = aps.length ? aps.map(r =>
+    "<tr><td>" + esc(r.hidden || !r.ssid ? "(hidden)" : r.ssid) + "</td><td class='mono'>" + esc(r.mac || "—") +
+    "</td><td>" + esc(r.vendor || "—") + "</td><td>" + esc(r.auth || "—") + "</td><td>" + esc(r.encryption || "—") +
+    "</td><td>" + esc(r.band || "—") + "</td><td>" + esc(r.channel || "—") + "</td><td>" + esc(r.signal || "—") +
+    "</td><td>" + esc(r.connected === "true" ? "yes" : "no") + "</td><td>" + esc(r.flags || "—") +
+    "</td><td>" + tierBadge(r.latest_tier) + "</td><td class='num'>" + esc(fmt(r.latest_score, 4)) +
+    "</td><td>" + esc(r.last_seen || "—") + "</td></tr>"
+  ).join("") : "<tr><td colspan='13' class='sub'>No access points in the scored Wi-Fi log yet.</td></tr>";
+
+  const ns = (d && d.neighbors) || [];
+  const neighborBody = ns.length ? ns.map(r =>
+    "<tr><td>" + hostLabel(r) + "</td><td>" + esc(r.vendor || "—") + "</td><td class='mono'>" + esc(r.ip || "—") +
+    "</td><td class='mono'>" + esc(r.mac || "—") + "</td><td>" + esc(r.state || "—") +
+    "</td><td>" + tierBadge(r.latest_tier) + "</td><td class='num'>" + esc(r.seen) +
+    "</td><td>" + esc(r.last_seen || "—") + "</td></tr>"
+  ).join("") : "<tr><td colspan='8' class='sub'>No LAN neighbors in the scored Wi-Fi log yet.</td></tr>";
+
+  const sh = (d && d.shadow) || {};
+  const feed = sh.feed_running ? "running" : (sh.feed_state === "stopped" ? "stopped" : (sh.feed_state || "unknown"));
+  const helper = sh.helper_alive ? "control helper running" : "control helper not running";
+  const shadowState = "feed " + feed + " · " + helper;
+
+  return {
+    concernMeta: esc(concerns.length + " flagged"),
+    concernBody,
+    intelNote: esc((d && d.note) || ""),
+    apMeta: esc(aps.length + " access points"),
+    apBody,
+    neighborMeta: esc(ns.length + " devices"),
+    neighborBody,
+    shadowState: esc(shadowState),
+  };
+}
+
+function buildReportHtml(health, metricsText, decisions, intel) {
+  const h = health && !health.error ? health : null;
+  const ok = h && h.status === "ok";
+  const statusLabel = ok ? "Alderson healthy" : h ? "Alderson " + (h.status || "unreachable") : "Alderson unreachable";
+  const snapshotCt = new Date().toLocaleString("en-US", { timeZone: "America/Chicago" }) + " CT";
+  const tc = (h && h.tier_counts) || {};
+  const tierTotal = TIERS.reduce((a, t) => a + (tc[t] || 0), 0);
+  const dec = decisionsTableHtml(decisions || {});
+  const intelH = intelTablesHtml(intel || {});
+  const styles = document.querySelector("style").textContent;
+
+  return "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Alderson Shadow report</title>\n<style>\n" +
+    styles + "\n</style>\n</head>\n<body>\n<header>\n  <div class=\"brand\">\n    <div class=\"logo\">A</div>\n    <div>\n      <h1>Alderson Shadow Dashboard</h1>\n      <div class=\"sub\">Shadow mode · snapshot report · viewer on " + esc(location.host) + "</div>\n    </div>\n  </div>\n  <div style=\"display:flex; gap:10px; flex-wrap:wrap;\">\n    <span class=\"pill\"><span class=\"dot " + (ok ? "ok" : "bad") + "\"></span><span>" + esc(statusLabel) + "</span></span>\n    <span class=\"pill\">Snapshot " + esc(snapshotCt) + "</span>\n  </div>\n</header>\n<main>\n" +
+    "<div class=\"cards\">\n" +
+    "<div class=\"card\"><div class=\"k\">Status</div><div class=\"v" + (ok ? " ok" : "") + "\">" + esc(h ? h.status : "down") + "</div></div>\n" +
+    "<div class=\"card\"><div class=\"k\">Backend</div><div class=\"v\" style=\"font-size:20px\">" + esc(h ? h.backend : "—") + "</div></div>\n" +
+    "<div class=\"card\"><div class=\"k\">Precision</div><div class=\"v\" style=\"font-size:20px\">" + esc(h ? h.precision : "—") + "</div></div>\n" +
+    "<div class=\"card\"><div class=\"k\">Events scored</div><div class=\"v\">" + esc(h ? fmt(h.total_events_scored, 0) : "—") + "</div></div>\n" +
+    "<div class=\"card\"><div class=\"k\">Latency p50</div><div class=\"v\">" + esc(h ? fmt(h.p50_latency_ms) : "—") + "<small>ms</small></div></div>\n" +
+    "<div class=\"card\"><div class=\"k\">Latency p99</div><div class=\"v\">" + esc(h ? fmt(h.p99_latency_ms) : "—") + "<small>ms</small></div></div>\n" +
+    "<div class=\"card\"><div class=\"k\">Active entities</div><div class=\"v\">" + esc(h ? fmt(h.active_entities, 0) : "—") + "</div></div>\n" +
+    "<div class=\"card\"><div class=\"k\">Throughput</div><div class=\"v\">" + esc(h ? fmt(h.avg_events_per_sec, 1) : "—") + "<small>ev/s avg</small></div></div>\n" +
+    "</div>\n" +
+    "<div class=\"grid2\">\n" +
+    "<section class=\"panel\"><h2>Decision tiers <span>" + esc(tierTotal.toLocaleString()) + " decisions</span></h2><div class=\"body\"><div class=\"bars\">" + tierBarsHtml(h || {}) + "</div></div></section>\n" +
+    "<section class=\"panel\"><h2>Runtime details <span>from /healthz</span></h2><div class=\"body\"><dl class=\"kv\">" + runtimeDetailsHtml(h) + "</dl></div></section>\n" +
+    "</div>\n" +
+    "<section class=\"panel\"><h2>Shadow feed <span>" + intelH.shadowState + "</span></h2><div class=\"body\"><p class=\"sub\" style=\"margin:0\">Wi‑Fi shadow feed state at snapshot time. This report does not start or stop feeds or change counters.</p></div></section>\n" +
+    "<section class=\"panel\"><h2>Concerns <span>" + intelH.concernMeta + "</span></h2><div class=\"scroll\"><table><thead><tr>" +
+    "<th>Tier</th><th>Kind</th><th>Hostname</th><th>Vendor</th><th>MAC / BSSID</th><th>IP or SSID</th><th>Why it stands out</th><th class=\"num\">Score</th><th class=\"num\">Seen</th><th>Last seen</th>" +
+    "</tr></thead><tbody>" + intelH.concernBody + "</tbody></table></div><div class=\"body\"><p class=\"sub\" style=\"margin:0\">" + intelH.intelNote + "</p></div></section>\n" +
+    "<section class=\"panel\"><h2>Nearby access points <span>" + intelH.apMeta + "</span></h2><div class=\"body\"><p class=\"sub\" style=\"margin:0 0 8px\">Access points Windows can see around this PC, including hidden networks and networks this PC is not connected to.</p></div><div class=\"scroll\"><table><thead><tr>" +
+    "<th>SSID</th><th>BSSID</th><th>Vendor</th><th>Auth</th><th>Encryption</th><th>Band</th><th>Channel</th><th>Signal</th><th>Connected</th><th>Flags</th><th>Tier</th><th class=\"num\">Score</th><th>Last seen</th>" +
+    "</tr></thead><tbody>" + intelH.apBody + "</tbody></table></div></section>\n" +
+    "<section class=\"panel\"><h2>Devices seen on the Wi-Fi <span>" + intelH.neighborMeta + "</span></h2><div class=\"scroll\"><table><thead><tr>" +
+    "<th>Hostname</th><th>Vendor</th><th>IP</th><th>MAC</th><th>State</th><th>Tier</th><th class=\"num\">Seen</th><th>Last seen</th>" +
+    "</tr></thead><tbody>" + intelH.neighborBody + "</tbody></table></div></section>\n" +
+    "<section class=\"panel\"><h2>Recent decisions <span>" + dec.meta + "</span></h2><div class=\"scroll\"><table><thead><tr>" +
+    "<th>Time (CT)</th><th>Tier</th><th>Surface</th><th>Entity</th><th>Target</th><th>Template</th><th class=\"num\">Event score</th><th class=\"num\">Entity score</th><th class=\"num\">Latency ms</th><th>shadow_mode</th>" +
+    "</tr></thead><tbody>" + dec.body + "</tbody></table></div></section>\n" +
+    "<section class=\"panel\"><h2>Metrics summary <span>from /metrics</span></h2><div class=\"scroll\"><table><thead><tr><th>Metric</th><th>Labels</th><th class=\"num\">Value</th></tr></thead><tbody>" +
+    metricsTableHtml(metricsText) + "</tbody></table></div></section>\n" +
+    "</main>\n<footer>Offline snapshot from the Alderson Shadow dashboard. Shadow mode scores and logs only; this file is not connected to the live server.</footer>\n</body>\n</html>";
+}
+
+async function saveHtmlReport() {
+  const btn = $("btnSaveReport");
+  const prev = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Saving…";
+  try {
+    const [healthRes, metricsRes, decisionsRes, intelRes] = await Promise.all([
+      fetch("/api/healthz", { cache: "no-store" }),
+      fetch("/api/metrics", { cache: "no-store" }),
+      fetch("/api/decisions?n=40", { cache: "no-store" }),
+      fetch("/api/intel", { cache: "no-store" }),
+    ]);
+    const health = await healthRes.json().catch(() => ({ error: "parse error" }));
+    const metricsText = await metricsRes.text();
+    const decisions = await decisionsRes.json().catch(() => ({}));
+    const intel = await intelRes.json().catch(() => ({}));
+    const html = buildReportHtml(health, metricsText, decisions, intel);
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "alderson-shadow-report-" + reportTimestampLocal() + ".html";
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = prev;
+  }
+}
+
+$("btnSaveReport").addEventListener("click", () => { saveHtmlReport(); });
 
 refresh();
 setInterval(refresh, 4000);
